@@ -1,0 +1,290 @@
+{
+  "info": {
+    "_postman_id": "d90f4a0d-0f0e-4c4f-b085-2f1dd9f9637a",
+    "name": "Market Intelligence Backend API",
+    "description": "Complete API collection for testing the Python backend end-to-end.\n\nFlow:\n1) Health checks\n2) Optional source controls\n3) Create job\n4) Poll status/progress\n5) Fetch competitors/social/insights/trends/snapshots\n6) Retry from failed stage when needed",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const apiKey = (pm.collectionVariables.get('apiKey') || '').trim();",
+          "const bearerToken = (pm.collectionVariables.get('bearerToken') || '').trim();",
+          "",
+          "if (apiKey) {",
+          "  pm.request.headers.upsert({ key: 'x-api-key', value: apiKey });",
+          "} else {",
+          "  pm.request.headers.remove('x-api-key');",
+          "}",
+          "",
+          "if (bearerToken) {",
+          "  pm.request.headers.upsert({ key: 'Authorization', value: `Bearer ${bearerToken}` });",
+          "} else {",
+          "  pm.request.headers.remove('Authorization');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000" },
+    { "key": "apiPrefix", "value": "/api/v1" },
+    { "key": "jobId", "value": "" },
+    { "key": "apiKey", "value": "" },
+    { "key": "bearerToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1) Health",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/health",
+            "description": "Basic liveness check."
+          }
+        },
+        {
+          "name": "GET /ready",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/ready",
+            "description": "Readiness check with startup warnings and active LLM provider."
+          }
+        },
+        {
+          "name": "GET /metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/metrics",
+            "description": "Prometheus metrics endpoint."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2) Admin Source Controls",
+      "item": [
+        {
+          "name": "GET /admin/sources",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/admin/sources",
+            "description": "Current source toggles (ecommerce/social/reddit/youtube)."
+          }
+        },
+        {
+          "name": "POST /admin/sources (YouTube only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}{{apiPrefix}}/admin/sources",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"social_enabled\": true,\n  \"reddit_enabled\": false,\n  \"youtube_enabled\": true\n}"
+            },
+            "description": "Useful while Reddit API approval is pending."
+          }
+        },
+        {
+          "name": "POST /admin/sources (All enabled)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}{{apiPrefix}}/admin/sources",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ecommerce_enabled\": true,\n  \"social_enabled\": true,\n  \"reddit_enabled\": true,\n  \"youtube_enabled\": true\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3) Jobs - Run and Poll",
+      "item": [
+        {
+          "name": "POST /jobs (Social OFF quick test)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', function () {",
+                  "  pm.expect(pm.response.code).to.eql(201);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "if (data && data.job_id) {",
+                  "  pm.collectionVariables.set('jobId', data.job_id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_idea\": \"Premium pasta authentic Italian 100% durum wheat 454g\",\n  \"keywords\": [\"premium pasta\", \"durum wheat\"],\n  \"category\": \"pasta\",\n  \"region\": \"US\",\n  \"price_min\": 2,\n  \"price_max\": 12,\n  \"sources\": {\n    \"ecommerce\": true,\n    \"social\": false\n  }\n}"
+            },
+            "description": "Creates a job and stores returned job_id in collection variable {{jobId}}."
+          }
+        },
+        {
+          "name": "POST /jobs (Social ON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', function () {",
+                  "  pm.expect(pm.response.code).to.eql(201);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "if (data && data.job_id) {",
+                  "  pm.collectionVariables.set('jobId', data.job_id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_idea\": \"Levi's 511 slim fit jeans stretch denim mid-rise\",\n  \"keywords\": [\"levi\", \"slim fit jeans\", \"stretch denim\"],\n  \"category\": \"apparel\",\n  \"region\": \"US\",\n  \"price_min\": 20,\n  \"price_max\": 120,\n  \"sources\": {\n    \"ecommerce\": true,\n    \"social\": true\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /jobs/{{jobId}}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs/{{jobId}}",
+            "description": "High-level status + summary + partial_failures."
+          }
+        },
+        {
+          "name": "GET /jobs/{{jobId}}/progress",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs/{{jobId}}/progress",
+            "description": "Use this for polling stage-by-stage progress and logs."
+          }
+        },
+        {
+          "name": "POST /jobs/{{jobId}}/retry",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs/{{jobId}}/retry",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from_stage\": null,\n  \"only_failed_sources\": true\n}"
+            },
+            "description": "Retries from failed stage automatically when only_failed_sources=true."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4) Job Outputs",
+      "item": [
+        {
+          "name": "GET /jobs/{{jobId}}/competitors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs/{{jobId}}/competitors?page=1&page_size=25&sort_by=similarity",
+            "description": "sort_by: similarity | price | rating"
+          }
+        },
+        {
+          "name": "GET /jobs/{{jobId}}/competitors (filtered)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs/{{jobId}}/competitors?page=1&page_size=25&brand=Levi%27s&price_min=20&price_max=120&claims=stretch&pack_size=32&sort_by=price"
+          }
+        },
+        {
+          "name": "GET /jobs/{{jobId}}/social",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs/{{jobId}}/social?query=durum%20wheat%20pasta&sort=most_relevant&page=1&page_size=25",
+            "description": "sort: latest | most_engaged | most_relevant"
+          }
+        },
+        {
+          "name": "GET /jobs/{{jobId}}/social (YouTube only)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs/{{jobId}}/social?query=levi%20jeans&sources=youtube&sort=most_engaged&page=1&page_size=25"
+          }
+        },
+        {
+          "name": "GET /jobs/{{jobId}}/insights",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs/{{jobId}}/insights"
+          }
+        },
+        {
+          "name": "GET /jobs/{{jobId}}/trends",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs/{{jobId}}/trends"
+          }
+        },
+        {
+          "name": "GET /jobs/{{jobId}}/snapshots",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs/{{jobId}}/snapshots?page=1&page_size=20"
+          }
+        },
+        {
+          "name": "GET /jobs/{{jobId}}/snapshots (domain filter)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{apiPrefix}}/jobs/{{jobId}}/snapshots?domain=www.amazon.com&page=1&page_size=20"
+          }
+        }
+      ]
+    }
+  ]
+}
