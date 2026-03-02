@@ -42,6 +42,7 @@ class ProductService:
             SortBy.SIMILARITY: [("similarity_score", -1)],
             SortBy.PRICE: [("price", 1)],
             SortBy.RATING: [("rating", -1)],
+            SortBy.MARKET_RANK: [("market_rank", 1), ("search_rank", 1)],
         }
         sort = sort_map[sort_by]
         return await self.repo.list(job_id, query, sort, page, page_size)

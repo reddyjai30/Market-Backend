@@ -74,7 +74,7 @@ async def run_insights_matrix(ctx: PipelineContext) -> dict:
     insight_doc = {
         "job_id": ctx.job_id,
         "positioning_matrix": matrix,
-        "top_similar_competitors": [c["competitor_id"] for c in top],
+        "top_similar_competitors": [c.get("product_name", c["competitor_id"]) for c in top],
         "key_market_signals": top_claims,
         "ai_summary": llm_summary.get("summary"),
         "citations": citations,

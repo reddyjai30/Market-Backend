@@ -20,14 +20,30 @@ STOPWORDS = {
 }
 
 PRICE_PATTERNS = [
-    re.compile(r"\$\s*(\d{1,4}(?:\.\d{1,2})?)"),
-    re.compile(r"(\d{1,4}(?:\.\d{1,2})?)\s*(usd|eur|gbp)", re.IGNORECASE),
+    re.compile(r"(?<!\w)\$\s*(\d{1,4}(?:,\d{3})*(?:\.\d{1,2})?)"),
+    re.compile(r"(?<!\w)(\d{1,4}(?:,\d{3})*(?:\.\d{1,2})?)\s*(usd|eur|gbp)", re.IGNORECASE),
 ]
 
 PACK_SIZE_PATTERN = re.compile(
     r"\b(\d+(?:\.\d+)?)\s?(g|kg|ml|l|oz|lb|lbs|fl oz)\b",
     re.IGNORECASE,
 )
+
+REVIEW_PATTERNS = [
+    re.compile(r"(\d{1,3}(?:,\d{3})+|\d+)\s+(?:global\s+)?ratings?\b", re.IGNORECASE),
+    re.compile(r"(\d{1,3}(?:,\d{3})+|\d+)\s+reviews?\b", re.IGNORECASE),
+]
+
+MARKET_RANK_PATTERNS = [
+    re.compile(
+        r"#\s?(\d{1,3}(?:,\d{3})*)\s+best\s+seller(?:s)?\s+in\s+([^.;|\\n]+)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"best\s+sellers?\s+rank\s*[#:]*\s*(\d{1,3}(?:,\d{3})*)\s+in\s+([^.;|\\n]+)",
+        re.IGNORECASE,
+    ),
+]
 
 
 def normalize_text(text: str) -> str:
@@ -80,7 +96,7 @@ def parse_price(text: str) -> tuple[float | None, str | None]:
         if not match:
             continue
         try:
-            value = float(match.group(1))
+            value = float(match.group(1).replace(",", ""))
         except (ValueError, IndexError):
             continue
 
@@ -88,6 +104,32 @@ def parse_price(text: str) -> tuple[float | None, str | None]:
         if len(match.groups()) > 1 and match.group(2):
             currency = match.group(2).upper()
         return value, currency
+    return None, None
+
+
+def extract_review_count(text: str) -> int | None:
+    for pattern in REVIEW_PATTERNS:
+        match = pattern.search(text or "")
+        if not match:
+            continue
+        try:
+            return int(match.group(1).replace(",", ""))
+        except ValueError:
+            continue
+    return None
+
+
+def extract_market_rank(text: str) -> tuple[int | None, str | None]:
+    for pattern in MARKET_RANK_PATTERNS:
+        match = pattern.search(text or "")
+        if not match:
+            continue
+        try:
+            rank = int(match.group(1).replace(",", ""))
+        except ValueError:
+            continue
+        category = normalize_text(match.group(2))
+        return rank, category or None
     return None, None
 
 

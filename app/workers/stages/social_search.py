@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import asyncio
+
 from app.connectors.social.reddit_api import RedditApiConnector
 from app.connectors.social.youtube_api import YouTubeApiConnector
 from app.core.config import get_settings
-from app.db.repositories.source_controls import SourceControlRepository
 from app.db.repositories.social import SocialRepository
+from app.db.repositories.source_controls import SourceControlRepository
 from app.utils.text import text_similarity
 from app.workers.stages import PipelineContext
 
@@ -30,17 +32,25 @@ async def run_social_search(ctx: PipelineContext) -> dict:
     reddit = RedditApiConnector()
     youtube = YouTubeApiConnector()
 
+    search_tasks: list[tuple[str, object]] = []
     if source_ctrl.get("reddit_enabled", True):
-        try:
-            social_items.extend(await reddit.search(query, limit=min(40, settings.max_social_results)))
-        except Exception as exc:
-            failures.append({"source": "reddit", "error": str(exc)})
+        search_tasks.append(("reddit", reddit.search(query, limit=min(40, settings.max_social_results))))
 
     if source_ctrl.get("youtube_enabled", True):
-        try:
-            social_items.extend(await youtube.search(query, limit=min(40, settings.max_social_results)))
-        except Exception as exc:
-            failures.append({"source": "youtube", "error": str(exc)})
+        search_tasks.append(
+            ("youtube", youtube.search(query, limit=min(40, settings.max_social_results)))
+        )
+
+    if search_tasks:
+        results = await asyncio.gather(
+            *(task for _, task in search_tasks),
+            return_exceptions=True,
+        )
+        for (source_name, _), result in zip(search_tasks, results):
+            if isinstance(result, Exception):
+                failures.append({"source": source_name, "error": str(result)})
+                continue
+            social_items.extend(result)
 
     for item in social_items:
         text = f"{item.get('title', '')} {item.get('text', '')}"

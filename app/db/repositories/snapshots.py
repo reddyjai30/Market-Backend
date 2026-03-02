@@ -21,6 +21,11 @@ class SnapshotRepository(BaseRepository):
         domain: str,
         html: str,
         status_code: int,
+        screenshot_base64: str | None = None,
+        screenshot_content_type: str | None = None,
+        rendered: bool = False,
+        capture_error: str | None = None,
+        capture_warning: str | None = None,
     ) -> None:
         digest = sha1(html.encode("utf-8", errors="ignore")).hexdigest()
         doc = {
@@ -30,7 +35,16 @@ class SnapshotRepository(BaseRepository):
             "status_code": status_code,
             "html_sha1": digest,
             "html": html,
+            "rendered": rendered,
         }
+        if screenshot_base64:
+            doc["screenshot_base64"] = screenshot_base64
+        if screenshot_content_type:
+            doc["screenshot_content_type"] = screenshot_content_type
+        if capture_error:
+            doc["capture_error"] = capture_error
+        if capture_warning:
+            doc["capture_warning"] = capture_warning
         await self.collection.insert_one(doc)
 
     async def list(

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from app.parsers.plugins.base import ParserPlugin
 
@@ -26,7 +27,7 @@ class ApparelParserPlugin(ParserPlugin):
         hay = f"{url} {text} {parsed.get('product_name', '')}".lower()
         return any(term in hay for term in ["jeans", "denim", "apparel", "levi", "501", "shirt"])
 
-    def enrich(self, url: str, text: str, parsed: dict) -> dict:
+    def enrich(self, url: str, text: str, parsed: dict, **kwargs: Any) -> dict:
         hay = f"{text} {parsed.get('description', '')}".lower()
         claims = set(parsed.get("claims") or [])
         claims.update({claim for claim in APPAREL_CLAIMS if claim in hay})

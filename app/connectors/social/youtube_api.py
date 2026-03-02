@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 
 import httpx
 from dateutil.parser import isoparse
 
-from app.core.config import get_settings
 from app.connectors.base import Connector
+from app.core.config import get_settings
 
 
 class YouTubeApiConnector(Connector):
@@ -81,6 +80,8 @@ class YouTubeApiConnector(Connector):
                 {
                     "social_id": f"youtube:{vid}",
                     "source": "youtube",
+                    "source_label": "YouTube",
+                    "source_variant": "api",
                     "title": snippet.get("title") or "",
                     "text": snippet.get("description") or "",
                     "thumbnail_url": thumb_url,

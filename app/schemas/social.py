@@ -17,6 +17,8 @@ class SocialMetrics(BaseModel):
 class SocialItem(BaseModel):
     social_id: str
     source: str
+    source_label: str | None = None
+    source_variant: str | None = None
     title: str
     text: str | None = None
     thumbnail_url: str | None = None

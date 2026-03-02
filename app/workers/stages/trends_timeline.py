@@ -23,6 +23,8 @@ async def run_trends_timeline(ctx: PipelineContext) -> dict:
         date_key = created.date().isoformat()
         daily_keywords[date_key] += 1
 
+    now = datetime.now(timezone.utc)
+
     keyword_series = [
         {
             "key": "social_mentions",
@@ -32,8 +34,9 @@ async def run_trends_timeline(ctx: PipelineContext) -> dict:
             ],
         }
     ]
+    if not keyword_series[0]["points"]:
+        keyword_series[0]["points"] = [{"date": now.date().isoformat(), "value": 0}]
 
-    now = datetime.now(timezone.utc)
     seven_days = now - timedelta(days=7)
     thirty_days = now - timedelta(days=30)
     last_7 = sum(1 for item in social_items if item.get("created_at") and item["created_at"] >= seven_days)

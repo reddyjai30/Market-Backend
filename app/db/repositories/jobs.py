@@ -38,6 +38,23 @@ class JobRepository(BaseRepository):
             return None
         return await self.collection.find_one({"_id": ObjectId(job_id)})
 
+    async def list_jobs(
+        self,
+        *,
+        page: int = 1,
+        page_size: int = 20,
+        status: str | None = None,
+    ) -> tuple[list[dict[str, Any]], int]:
+        query: dict[str, Any] = {}
+        if status:
+            query["status"] = status
+
+        skip = max(page - 1, 0) * page_size
+        cursor = self.collection.find(query).sort("created_at", -1).skip(skip).limit(page_size)
+        items = await cursor.to_list(length=page_size)
+        total = await self.collection.count_documents(query)
+        return items, total
+
     async def set_running(self, job_id: str) -> None:
         now = utc_now()
         await self.collection.update_one(

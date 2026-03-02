@@ -10,8 +10,11 @@ from app.models.enums import SocialSort, SortBy
 from app.schemas.competitors import CompetitorListResponse
 from app.schemas.insights import InsightsResponse
 from app.schemas.jobs import (
+    IdeaAssistRequest,
+    IdeaAssistResponse,
     JobCreateRequest,
     JobCreateResponse,
+    JobHistoryListResponse,
     JobProgressResponse,
     JobStatusResponse,
     RetryRequest,
@@ -19,12 +22,29 @@ from app.schemas.jobs import (
 from app.schemas.social import SocialListResponse
 from app.schemas.trends import TrendsResponse
 from app.services.insight_service import InsightService
+from app.services.llm_service import LLMService
 from app.services.product_service import ProductService
 from app.services.social_service import SocialService
 from app.services.trend_service import TrendService
 from app.utils.serialization import to_jsonable
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
+
+
+@router.post("/assist/idea", response_model=IdeaAssistResponse)
+async def assist_idea(
+    payload: IdeaAssistRequest,
+    _: None = Depends(require_write_access),
+) -> IdeaAssistResponse:
+    product_idea = str(payload.product_idea or "").strip()
+    keywords = [str(item).strip() for item in payload.keywords if str(item).strip()]
+    if not product_idea and not keywords:
+        return IdeaAssistResponse()
+
+    llm = LLMService()
+    assisted = await llm.assist_idea(product_idea, keywords)
+    clean = to_jsonable(assisted)
+    return IdeaAssistResponse(**clean)
 
 
 @router.post("", response_model=JobCreateResponse, status_code=status.HTTP_201_CREATED)
@@ -35,6 +55,49 @@ async def create_job(
 ) -> JobCreateResponse:
     created = await job_service.create_and_dispatch(payload.model_dump())
     return JobCreateResponse(**created)
+
+
+@router.get("", response_model=JobHistoryListResponse)
+async def list_jobs(
+    job_service=Depends(job_service_dep),
+    _: None = Depends(require_read_access),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    status_filter: str | None = Query(default=None, alias="status"),
+) -> JobHistoryListResponse:
+    items, total = await job_service.list_jobs(
+        page=page,
+        page_size=page_size,
+        status=status_filter,
+    )
+
+    clean = to_jsonable(items)
+    rows = []
+    for item in clean:
+        request = item.get("request") or {}
+        rows.append(
+            {
+                "job_id": item.get("_id"),
+                "status": item.get("status"),
+                "progress_pct": item.get("progress_pct", 0),
+                "current_stage": item.get("current_stage"),
+                "created_at": item.get("created_at"),
+                "started_at": item.get("started_at"),
+                "finished_at": item.get("finished_at"),
+                "product_idea": request.get("product_idea", ""),
+                "keywords": request.get("keywords") or [],
+                "category": request.get("category"),
+                "region": request.get("region"),
+                "sources": request.get("sources") or {},
+                "summary": item.get("summary") or {},
+                "partial_failures": item.get("partial_failures") or [],
+            }
+        )
+
+    return JobHistoryListResponse(
+        items=rows,
+        meta={"total": total, "page": page, "page_size": page_size},
+    )
 
 
 @router.get("/{job_id}", response_model=JobStatusResponse)
@@ -141,6 +204,7 @@ async def get_social_buzz(
         job_id=job_id,
         page=page,
         page_size=page_size,
+        query_text=query,
         sources=sources,
         sort=sort,
     )

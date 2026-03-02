@@ -25,10 +25,36 @@ def validate_runtime_settings(settings: Settings) -> list[str]:
             warnings.append("OpenAI provider selected but OPENAI_API_KEY is missing.")
 
     if not settings.reddit_client_id or not settings.reddit_client_secret:
-        warnings.append("Reddit API credentials missing; reddit social stage may be partial.")
+        warnings.append(
+            "Reddit API credentials missing; reddit will fall back to web-search results with limited metrics."
+        )
 
     if not settings.youtube_api_key:
         warnings.append("YouTube API key missing; youtube social stage may be partial.")
+
+    if "rapidapi" in settings.discovery_providers and not settings.rapidapi_key:
+        warnings.append(
+            "DISCOVERY_SEARCH_PROVIDERS includes rapidapi but RAPIDAPI_KEY is missing; "
+            "falling back to the remaining providers."
+        )
+
+    if "serpapi" in settings.discovery_providers and not settings.serpapi_api_key:
+        warnings.append(
+            "DISCOVERY_SEARCH_PROVIDERS includes serpapi but SERPAPI_API_KEY is missing; "
+            "falling back to the remaining providers."
+        )
+
+    if settings.browser_render_enabled or settings.browser_screenshot_enabled:
+        warnings.append(
+            "Browser rendering/screenshot capture is enabled; ensure Playwright is installed "
+            "and browser binaries are available on the runtime host."
+        )
+
+    if settings.llm_extraction_enabled and settings.llm_provider == "disabled":
+        warnings.append(
+            "LLM extraction fallback is enabled but LLM_PROVIDER is disabled; only DOM heuristics "
+            "will be used for weak pages."
+        )
 
     if settings.queue_backend == "redis" and not settings.redis_url:
         warnings.append("QUEUE_BACKEND=redis but REDIS_URL is missing.")

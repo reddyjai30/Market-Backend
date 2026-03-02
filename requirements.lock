@@ -14,7 +14,7 @@ w3lib==2.2.1
 rapidfuzz==3.9.6
 openai==1.45.1
 apscheduler==3.10.4
-duckduckgo-search==6.2.10
+ddgs==9.6.1
 structlog==24.4.0
 orjson==3.10.7
 prometheus-client==0.20.0

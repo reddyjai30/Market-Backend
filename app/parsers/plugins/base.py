@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import Any
 
 
 class ParserPlugin(ABC):
@@ -11,5 +12,5 @@ class ParserPlugin(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def enrich(self, url: str, text: str, parsed: dict) -> dict:
+    def enrich(self, url: str, text: str, parsed: dict, **kwargs: Any) -> dict:
         raise NotImplementedError

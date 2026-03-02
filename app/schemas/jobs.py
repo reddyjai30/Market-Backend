@@ -5,6 +5,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from app.schemas.common import MetaResponse
+
 
 class SourceToggle(BaseModel):
     ecommerce: bool = True
@@ -19,6 +21,17 @@ class JobCreateRequest(BaseModel):
     price_min: float | None = None
     price_max: float | None = None
     sources: SourceToggle = Field(default_factory=SourceToggle)
+
+
+class IdeaAssistRequest(BaseModel):
+    product_idea: str = ""
+    keywords: list[str] = Field(default_factory=list)
+
+
+class IdeaAssistResponse(BaseModel):
+    formatted_product_idea: str = ""
+    suggested_keywords: list[str] = Field(default_factory=list)
+    provider: str = "fallback"
 
 
 class JobCreateResponse(BaseModel):
@@ -52,6 +65,28 @@ class JobStatusResponse(BaseModel):
     finished_at: datetime | None = None
     summary: dict[str, Any] = Field(default_factory=dict)
     partial_failures: list[PartialFailure] = Field(default_factory=list)
+
+
+class JobHistoryItem(BaseModel):
+    job_id: str
+    status: str
+    progress_pct: int
+    current_stage: str | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    product_idea: str = ""
+    keywords: list[str] = Field(default_factory=list)
+    category: str | None = None
+    region: str | None = None
+    sources: SourceToggle = Field(default_factory=SourceToggle)
+    summary: dict[str, Any] = Field(default_factory=dict)
+    partial_failures: list[PartialFailure] = Field(default_factory=list)
+
+
+class JobHistoryListResponse(BaseModel):
+    items: list[JobHistoryItem] = Field(default_factory=list)
+    meta: MetaResponse
 
 
 class JobProgressResponse(BaseModel):

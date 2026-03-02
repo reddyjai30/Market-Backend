@@ -37,6 +37,15 @@ class JobService:
     async def get_status(self, job_id: str) -> dict[str, Any] | None:
         return await self.repo.get_job(job_id)
 
+    async def list_jobs(
+        self,
+        *,
+        page: int = 1,
+        page_size: int = 20,
+        status: str | None = None,
+    ) -> tuple[list[dict[str, Any]], int]:
+        return await self.repo.list_jobs(page=page, page_size=page_size, status=status)
+
     async def get_progress(self, job_id: str) -> dict[str, Any] | None:
         job = await self.repo.get_job(job_id)
         if not job:

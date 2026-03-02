@@ -49,8 +49,11 @@ class EmbeddingService:
         emb_model = self.embedding_model
         assert emb_model is not None
 
-        response = await self.client.embeddings.create(model=emb_model, input=[prompt, text])
-        vectors = [d.embedding for d in response.data]
-        if len(vectors) != 2:
-            return 0.0
-        return max(0.0, min(1.0, self._cosine_similarity(vectors[0], vectors[1])))
+        try:
+            response = await self.client.embeddings.create(model=emb_model, input=[prompt, text])
+            vectors = [d.embedding for d in response.data]
+            if len(vectors) != 2:
+                return text_similarity(prompt, text)
+            return max(0.0, min(1.0, self._cosine_similarity(vectors[0], vectors[1])))
+        except Exception:  # noqa: BLE001
+            return text_similarity(prompt, text)
