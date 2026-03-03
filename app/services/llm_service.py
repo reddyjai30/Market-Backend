@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any
 
@@ -8,6 +9,8 @@ from openai import AsyncAzureOpenAI, AsyncOpenAI
 
 from app.core.config import get_settings
 from app.utils.text import keyword_tokens, normalize_text
+
+logger = logging.getLogger(__name__)
 
 
 class LLMService:
@@ -23,17 +26,29 @@ class LLMService:
             and self.settings.azure_openai_endpoint
             and self.settings.azure_openai_api_key
         ):
-            self.client = AsyncAzureOpenAI(
-                azure_endpoint=self.settings.azure_openai_endpoint,
-                api_key=self.settings.azure_openai_api_key,
-                api_version=self.settings.azure_openai_api_version,
-            )
-            self.provider = "azure"
-            self.model_name = self.settings.azure_openai_deployment
+            try:
+                self.client = AsyncAzureOpenAI(
+                    azure_endpoint=self.settings.azure_openai_endpoint,
+                    api_key=self.settings.azure_openai_api_key,
+                    api_version=self.settings.azure_openai_api_version,
+                )
+                self.provider = "azure"
+                self.model_name = self.settings.azure_openai_deployment
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "LLM client initialization failed for Azure OpenAI. Falling back to local heuristics.",
+                    exc_info=exc,
+                )
         elif provider == "openai" or (provider == "auto" and self.settings.openai_api_key):
-            self.client = AsyncOpenAI(api_key=self.settings.openai_api_key)
-            self.provider = "openai"
-            self.model_name = self.settings.openai_model
+            try:
+                self.client = AsyncOpenAI(api_key=self.settings.openai_api_key)
+                self.provider = "openai"
+                self.model_name = self.settings.openai_model
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "LLM client initialization failed for OpenAI. Falling back to local heuristics.",
+                    exc_info=exc,
+                )
 
     @staticmethod
     def _safe_json(text: str) -> dict[str, Any]:
